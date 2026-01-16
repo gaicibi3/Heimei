@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>业务利润核算 & 回本分析系统</title>
+    <style>
+        :root { --main: #007aff; --success: #34c759; --error: #ff3b30; --bg: #f2f2f7; --dark: #1c1c1e; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 15px; color: var(--dark); }
+        .card { background: white; border-radius: 20px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); max-width: 600px; margin: auto; }
+        h2 { text-align: center; margin: 0 0 20px 0; font-size: 22px; }
+        .section-title { font-size: 13px; color: #8e8e93; text-transform: uppercase; margin: 20px 0 10px 0; border-left: 4px solid var(--main); padding-left: 10px; font-weight: bold; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .group { margin-bottom: 12px; }
+        label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #d1d1d6; border-radius: 10px; font-size: 15px; box-sizing: border-box; background: #fff; }
+        .res-container { background: var(--dark); color: white; border-radius: 15px; padding: 20px; margin-top: 25px; }
+        .res-line { display: flex; justify-content: space-between; margin: 10px 0; font-size: 14px; opacity: 0.8; }
+        .highlight-row { border-top: 1px solid #3a3a3c; padding-top: 15px; margin-top: 10px; }
+        .money-main { color: var(--success); font-weight: 800; font-size: 28px; }
+        .cost-tag { color: #ff9f0a; }
+        .return-box { background: #e1f5fe; color: #0277bd; padding: 10px; border-radius: 8px; font-size: 13px; text-align: center; margin-top: 10px; border: 1px dashed #0277bd; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>业务核算系统 V3.0</h2>
+        
+        <div class="section-title">营收配置</div>
+        <div class="grid">
+            <div class="group"><label>参与总人数</label><input type="number" id="people" value="75" oninput="run()"></div>
+            <div class="group">
+                <label>权重(哈弗比)</label>
+                <select id="hfb" onchange="run()">
+                    <option value="1">初级(1.0)</option>
+                    <option value="1.5">中级(1.5)</option>
+                    <option value="2" selected>高级(2.0)</option>
+                </select>
+            </div>
+            <div class="group"><label>单价</label><input type="number" id="price" value="50" oninput="run()"></div>
+            <div class="group"><label>通勤率%</label><input type="number" id="rate" value="80" oninput="run()"></div>
+        </div>
+
+        <div class="section-title">人力支出 (月度)</div>
+        <div class="grid">
+            <div class="group"><label>普工工资/人</label><input type="number" id="w_base" value="300" oninput="run()"></div>
+            <div class="group"><label>组长总工资(4人)</label><input type="number" id="w_leader" value="1800" oninput="run()"></div>
+            <div class="group"><label>管理总工资(2人)</label><input type="number" id="w_mgr" value="2000" oninput="run()"></div>
+            <div class="group"><label>活动资金</label><input type="number" id="act_fund" value="300" oninput="run()"></div>
+        </div>
+
+        <div class="section-title">固定资产与投入</div>
+        <div class="grid">
+            <div class="group"><label>一次性总投入</label><input type="number" id="once_cost" value="57800" oninput="run()"></div>
+            <div class="group"><label>每月房租+网</label><input type="number" id="fix_m" value="2300" oninput="run()"></div>
+        </div>
+
+        <div class="res-container">
+            <div class="res-line"><span>月度实收流水</span><span id="m_income">¥0</span></div>
+            <div class="res-line"><span>月度运营成本</span><span class="cost-tag" id="m_cost">-¥0</span></div>
+            <div class="res-line highlight-row">
+                <span>月纯利润</span>
+                <span class="money-main" id="pure_profit">¥0</span>
+            </div>
+            <div id="payback_days" class="return-box">回本分析加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        function run() {
+            // 获取输入
+            const p = parseFloat(document.getElementById('people').value) || 0;
+            const h = parseFloat(document.getElementById('hfb').value);
+            const pr = parseFloat(document.getElementById('price').value) || 0;
+            const rt = (parseFloat(document.getElementById('rate').value) || 0) / 100;
+            
+            const wBase = parseFloat(document.getElementById('w_base').value) || 0;
+            const wLeader = parseFloat(document.getElementById('w_leader').value) || 0;
+            const wMgr = parseFloat(document.getElementById('w_mgr').value) || 0;
+            const actFund = parseFloat(document.getElementById('act_fund').value) || 0;
+            
+            const onceCost = parseFloat(document.getElementById('once_cost').value) || 0;
+            const fixM = parseFloat(document.getElementById('fix_m').value) || 0;
+
+            // 1. 计算月流水
+            const income = p * h * pr * 30 * rt;
+            
+            // 2. 计算月运营成本
+            const monthlyOpCost = (p * wBase) + wLeader + wMgr + actFund + fixM;
+            
+            // 3. 计算利润
+            const profit = income - monthlyOpCost;
+            
+            // 4. 计算回本周期
+            const daysToReturn = profit > 0 ? (onceCost / (profit / 30)).toFixed(1) : "---";
+
+            document.getElementById('m_income').innerText = "¥" + income.toLocaleString();
+            document.getElementById('m_cost').innerText = "¥" + monthlyOpCost.toLocaleString();
+            document.getElementById('pure_profit').innerText = "¥" + profit.toLocaleString();
+            
+            if(profit > 0) {
+                document.getElementById('payback_days').innerText = `预计跑满 ${daysToReturn} 天可收回首期投资成本`;
+                document.getElementById('payback_days').style.color = "#0277bd";
+            } else {
+                document.getElementById('payback_days').innerText = "当前配置下流水无法覆盖成本，无法回本";
+                document.getElementById('payback_days').style.color = "red";
+            }
+        }
+        run();
+    </script>
+</body>
+</html>
